@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slope of a Segment</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            background: #111;
+            color: #fff;
+        }
+        #container {
+            margin: 40px auto;
+            width: 600px;
+            background: #1a1a1a;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #0008;
+            padding: 24px;
+            border: 2px solid #c00;
+        }
+        canvas {
+            background: #000;
+            border: 2px solid #c00;
+            margin-bottom: 20px;
+        }
+        label {
+            color: #fff;
+        }
+        input {
+            font-size: 1.1em;
+            background: #222;
+            color: #fff;
+            border: 1px solid #c00;
+            border-radius: 4px;
+            padding: 4px 8px;
+        }
+        button {
+            font-size: 1.1em;
+            background: #c00;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 6px 16px;
+            margin: 0 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #a00;
+        }
+        .success { color: #0f0; }
+        .error { color: #f44; }
+    </style>
+</head>
+<body>
+<div id="container">
+    <h2 style="color:#c00;">Slope of a Segment</h2>
+    <canvas id="graph" width="500" height="500"></canvas>
+    <div>
+        <label for="slopeInput">Enter the slope of the segment:</label>
+        <input type="text" id="slopeInput" autocomplete="off">
+        <button onclick="checkSlope()">Check</button>
+    </div>
+    <div style="margin-top: 10px;">
+        <button onclick="generateNewLine()">Generate New Line</button>
+    </div>
+    <div id="feedback"></div>
+</div>
+<script>
+// Graph settings
+const canvas = document.getElementById('graph');
+const ctx = canvas.getContext('2d');
+const size = 500;
+const min = -10, max = 10;
+const step = (size - 40) / (max - min); // 20px margin
+const origin = { x: size/2, y: size/2 };
+
+
+let pointA, pointB, slope, solved;
+let newLinePoints = null;
+
+function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function generateRandomPoints() {
+    let a, b;
+    do {
+        a = { x: randomInt(-9, 8), y: randomInt(-9, 8) };
+        b = { x: randomInt(-9, 8), y: randomInt(-9, 8) };
+    } while (a.x === b.x || a.y === b.y || Math.abs(a.x - b.x) < 2 || Math.abs(a.y - b.y) < 2);
+    return [a, b];
+}
+
+function setNewLine() {
+    [pointA, pointB] = generateRandomPoints();
+    slope = (pointB.y - pointA.y) / (pointB.x - pointA.x);
+    solved = false;
+    newLinePoints = null;
+    document.getElementById('slopeInput').value = '';
+    document.getElementById('feedback').innerHTML = '';
+    render();
+}
+
+function generateNewLine() {
+    setNewLine();
+}
+
+setNewLine();
+
+function drawGrid() {
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.translate(20, 20); // margin
+    // Draw grid lines
+    ctx.strokeStyle = '#eee';
+    for (let i = min; i <= max; i++) {
+        // Vertical grid
+        ctx.beginPath();
+        ctx.moveTo((i-min)*step, 0);
+        ctx.lineTo((i-min)*step, (max-min)*step);
+        ctx.stroke();
+        // Horizontal grid
+        ctx.beginPath();
+        ctx.moveTo(0, (max-i)*step);
+        ctx.lineTo((max-min)*step, (max-i)*step);
+        ctx.stroke();
+    }
+    // Draw axes in red
+    ctx.strokeStyle = '#c00';
+    ctx.lineWidth = 2;
+    // x-axis
+    ctx.beginPath();
+    ctx.moveTo(0, (max-0)*step);
+    ctx.lineTo((max-min)*step, (max-0)*step);
+    ctx.stroke();
+    // y-axis
+    ctx.beginPath();
+    ctx.moveTo((0-min)*step, 0);
+    ctx.lineTo((0-min)*step, (max-min)*step);
+    ctx.stroke();
+    // Draw dashes and labels
+    ctx.font = '12px Arial';
+    for (let i = min; i <= max; i++) {
+        // x dashes
+        ctx.strokeStyle = '#c00';
+        ctx.beginPath();
+        ctx.moveTo((i-min)*step, (max-0)*step-5);
+        ctx.lineTo((i-min)*step, (max-0)*step+5);
+        ctx.stroke();
+        if (i !== 0) {
+            ctx.fillStyle = '#c00';
+            ctx.fillText(i, (i-min)*step-7, (max-0)*step+18);
+        }
+        // y dashes
+        ctx.beginPath();
+        ctx.moveTo((0-min)*step-5, (max-i)*step);
+        ctx.lineTo((0-min)*step+5, (max-i)*step);
+        ctx.stroke();
+        if (i !== 0) {
+            ctx.fillStyle = '#c00';
+            ctx.fillText(i, (0-min)*step-22, (max-i)*step+4);
+        }
+    }
+    ctx.restore();
+}
+
+function toCanvasCoords(pt) {
+    // Map math coords to canvas
+    return {
+        x: 20 + (pt.x - min) * step,
+        y: 20 + (max - pt.y) * step
+    };
+}
+
+function drawPointsAndLine() {
+    if (solved && newLinePoints) return; // Hide original after solved
+    ctx.save();
+    // Draw line between points
+    ctx.strokeStyle = '#0074D9';
+    ctx.lineWidth = 3;
+    let a = toCanvasCoords(pointA);
+    let b = toCanvasCoords(pointB);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    // Draw points
+    ctx.fillStyle = '#FF4136';
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 7, 0, 2*Math.PI);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 7, 0, 2*Math.PI);
+    ctx.fill();
+    // Labels
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 14px Arial';
+    ctx.fillText(`A (${pointA.x}, ${pointA.y})`, a.x+10, a.y-10);
+    ctx.fillText(`B (${pointB.x}, ${pointB.y})`, b.x+10, b.y-10);
+    ctx.restore();
+}
+
+function drawNewLine() {
+    if (!newLinePoints) return;
+    let [p1, p2] = newLinePoints;
+    ctx.save();
+    ctx.strokeStyle = '#2ECC40';
+    ctx.lineWidth = 3;
+    let a = toCanvasCoords(p1);
+    let b = toCanvasCoords(p2);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    // Draw points
+    ctx.fillStyle = '#FF851B';
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 7, 0, 2*Math.PI);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 7, 0, 2*Math.PI);
+    ctx.fill();
+    // Labels
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 14px Arial';
+    ctx.fillText(`C (${p1.x}, ${p1.y})`, a.x+10, a.y-10);
+    ctx.fillText(`D (${p2.x}, ${p2.y})`, b.x+10, b.y-10);
+    ctx.restore();
+}
+
+function render() {
+    drawGrid();
+    drawPointsAndLine();
+    if (solved) drawNewLine();
+}
+
+function checkSlope() {
+    const input = document.getElementById('slopeInput').value.trim();
+    let userSlope = parseFloat(input);
+    let feedback = document.getElementById('feedback');
+    if (isNaN(userSlope)) {
+        feedback.innerHTML = '<span class="error">Please enter a valid number.</span>';
+        return;
+    }
+    // Accept small floating point error
+    if (Math.abs(userSlope - slope) < 0.01) {
+        feedback.innerHTML = '<span class="success">Correct! Here is a new line.</span>';
+        solved = true;
+        let p1, p2;
+        do {
+            [p1, p2] = generateRandomPoints();
+        } while ((p1.x === pointA.x && p1.y === pointA.y && p2.x === pointB.x && p2.y === pointB.y) || (p1.x === pointB.x && p1.y === pointB.y && p2.x === pointA.x && p2.y === pointA.y));
+        newLinePoints = [p1, p2];
+        render();
+    } else {
+        feedback.innerHTML = '<span class="error">Incorrect. Try again!</span>';
+    }
+}
+
+render();
+</script>
+</body>
+</html>
